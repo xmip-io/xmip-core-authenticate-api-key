@@ -20,16 +20,24 @@
 //! answers to is this technology's ([`is_named`]). An expired key is
 //! refused saying so, with the moment it expired; a key the name does not
 //! hold is refused without saying what the store holds.
+//!
+//! Outward, the same module presents a key to the far side
+//! ([`present::ApiKeyPresenter`]; ADR-0019 clause 3, amendment 2026-12-04).
+
+pub mod present;
+
+pub use present::ApiKeyPresenter;
 
 use authenticate::AuthenticateError;
 use authenticate::Authenticator;
 use authenticate::clock::Clock;
+use authenticate::mechanism;
 use authenticate::secret::{Secret, SecretStore};
 use codec::digest::sha256;
 use context::Verified;
 use identify::Presented;
 use identify::evidence::{self, API_KEY};
-use xcore::{Mechanism, mechanism};
+use xcore::Mechanism;
 
 /// Whether `name` names this key: its id, or `sha256:` and the first eight
 /// bytes of its SHA-256 in hexadecimal, as the first gate writes a key with
