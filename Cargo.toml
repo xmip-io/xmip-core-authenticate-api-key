@@ -3,7 +3,7 @@ name = "xmip-core-authenticate-api-key"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-authenticate-api-key"
+repository = "https://github.com/xmip-io/xmip-core-authenticate-api-key"
 description = "Authenticate by API key: verifies a key against a key store, hashed at rest, with its owner and expiry. A xmip-core-authenticate technology."
 publish.workspace = true
 
