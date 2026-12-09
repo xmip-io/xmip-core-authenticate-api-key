@@ -36,7 +36,7 @@ use authenticate::secret::{Secret, SecretStore};
 use codec::digest::sha256;
 use context::Verified;
 use identify::Presented;
-use identify::evidence::{self, API_KEY};
+use identify::evidence::API_KEY;
 use xcore::Mechanism;
 
 /// Whether `name` names this key: its id, or `sha256:` and the first eight
@@ -83,7 +83,7 @@ impl Authenticator for ApiKeyAuthenticator {
     }
 
     fn verify(&self, presented: &Presented) -> Result<Verified, AuthenticateError> {
-        let secret = presented.proof(evidence::API_KEY).ok_or_else(|| {
+        let secret = presented.proof(API_KEY).ok_or_else(|| {
             AuthenticateError::new(format!(
                 "no '{API_KEY}' proof was presented with the key '{}'",
                 presented.value
@@ -110,6 +110,7 @@ impl Authenticator for ApiKeyAuthenticator {
 mod tests {
     use super::*;
     use authenticate::{Acceptance, PartyRegistry, Refusal, authenticate};
+    use identify::evidence;
     use std::assert_matches;
     use xcore::{PartyId, Purpose};
 
@@ -152,7 +153,7 @@ mod tests {
     }
 
     fn claim(id: &str, key: &str) -> Presented {
-        Presented::passed(mechanism::api_key(), id).with_proof(evidence::API_KEY, key)
+        Presented::passed(mechanism::api_key(), id).with_proof(API_KEY, key)
     }
 
     #[test]
