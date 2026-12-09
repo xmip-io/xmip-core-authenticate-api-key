@@ -48,6 +48,7 @@ pub fn is_named(key: &Secret, name: &str) -> bool {
 }
 
 /// Verifies an `api-key` claim with an `api-key` proof against a key store.
+#[derive(Debug)]
 pub struct ApiKeyAuthenticator {
     store: SecretStore,
     clock: Clock,
@@ -127,7 +128,12 @@ mod tests {
             .store()
             .iter()
             .filter(|key| key.name() == "party-x");
-        identify::api_key::digest_name(named.next().expect("held").hash())
+        identify::api_key::digest_name(
+            named
+                .next()
+                .expect("the key inserted should be held")
+                .hash(),
+        )
     }
 
     #[test]
@@ -135,7 +141,10 @@ mod tests {
         // SHA-256("abc") = ba7816bf 8f01cfea …, FIPS 180-2 appendix B.1.
         let mut store = SecretStore::new();
         store.insert("abc-key", "abc", None);
-        let key = store.iter().next().expect("held");
+        let key = store
+            .iter()
+            .next()
+            .expect("the key inserted should be held");
         assert!(is_named(key, "abc-key"));
         assert!(is_named(key, "sha256:ba7816bf8f01cfea"));
         assert!(!is_named(key, "sha256:ba7816bf8f01cfeb"));
@@ -152,14 +161,14 @@ mod tests {
         assert_eq!(
             verifier
                 .verify(&claim("party-x", "k-7f3a9c2e51d84b60"))
-                .expect("verified"),
+                .expect("the claim should be checked"),
             Verified::Proven
         );
         // Not yet expired is still good.
         assert_eq!(
             verifier
                 .verify(&claim("party-y", "k-0badc0de0badc0de"))
-                .expect("verified"),
+                .expect("the claim should be checked"),
             Verified::Proven
         );
         // A key with no id in it is named by its digest, as the first gate
@@ -169,7 +178,9 @@ mod tests {
         let by_digest = claim(&digest, "k-7f3a9c2e51d84b60")
             .with_evidence(evidence::API_KEY_SOURCE, "header:x-api-key");
         assert_eq!(
-            verifier.verify(&by_digest).expect("verified"),
+            verifier
+                .verify(&by_digest)
+                .expect("the claim should be checked"),
             Verified::Proven
         );
     }
@@ -179,7 +190,7 @@ mod tests {
         assert_eq!(
             verifier()
                 .verify(&claim("party-x", "k-7f3a9c2e51d84b61"))
-                .expect("verified"),
+                .expect("the claim should be checked"),
             Verified::Refused
         );
     }
@@ -188,7 +199,7 @@ mod tests {
     fn an_expired_key_is_refused_saying_when_it_expired() {
         let failure = verifier()
             .verify(&claim("party-z", "k-expired-yesterday"))
-            .expect_err("refused");
+            .expect_err("the claim should be refused");
         assert_eq!(
             failure.message,
             format!(
@@ -200,7 +211,7 @@ mod tests {
         let at_expiry = ApiKeyAuthenticator::new(verifier().store().clone())
             .with_clock(|| NOW + 60)
             .verify(&claim("party-y", "k-0badc0de0badc0de"))
-            .expect_err("refused");
+            .expect_err("the claim should be refused");
         assert!(
             at_expiry.message.contains("expired"),
             "{}",
@@ -215,23 +226,29 @@ mod tests {
         assert_eq!(
             verifier
                 .verify(&claim("party-y", "k-7f3a9c2e51d84b60"))
-                .expect("verified"),
+                .expect("the claim should be checked"),
             Verified::Refused
         );
         // Nor does a name the store holds with a key it does not.
         let digest = digest_of_party_x(&verifier);
         assert_eq!(
-            verifier.verify(&claim(&digest, "guess")).expect("verified"),
+            verifier
+                .verify(&claim(&digest, "guess"))
+                .expect("the claim should be checked"),
             Verified::Refused
         );
-        let empty = verifier.verify(&claim("party-x", "")).expect_err("refused");
+        let empty = verifier
+            .verify(&claim("party-x", ""))
+            .expect_err("the claim should be refused");
         assert!(empty.message.contains("empty"), "{}", empty.message);
     }
 
     #[test]
     fn a_missing_proof_is_refused_by_name() {
         let bare = Presented::passed(mechanism::api_key(), "party-x");
-        let failure = verifier().verify(&bare).expect_err("refused");
+        let failure = verifier()
+            .verify(&bare)
+            .expect_err("the claim should be refused");
         assert!(
             failure.message.contains("'api-key' proof"),
             "{}",
@@ -254,14 +271,14 @@ mod tests {
         let presented = claim("party-x", "k-7f3a9c2e51d84b60");
         assert!(!format!("{presented:?}").contains("k-7f3a9c2e51d84b60"));
 
-        let identity =
-            authenticate(&acceptance, &[&verifier], &Registry, &presented).expect("accepted");
+        let identity = authenticate(&acceptance, &[&verifier], &Registry, &presented)
+            .expect("the gate should accept the key");
         assert_eq!(identity.party_id, Some(PartyId::new(11)));
         assert_eq!(identity.verified, Verified::Proven);
 
         let expired = claim("party-z", "k-expired-yesterday");
-        let refusal =
-            authenticate(&acceptance, &[&verifier], &Registry, &expired).expect_err("refused");
+        let refusal = authenticate(&acceptance, &[&verifier], &Registry, &expired)
+            .expect_err("the claim should be refused");
         assert_matches!(
             &refusal,
             Refusal::NotProven { detail, .. } if detail.contains("expired"),
