@@ -55,8 +55,9 @@ mod tests {
     use xcore::{Secret, SecretName};
 
     fn key(value: &str) -> Secret {
-        let name = SecretName::new("party-x.key").expect("a name");
-        Secret::new(name, SecretKind::Password, value.as_bytes().to_vec()).expect("a secret")
+        let name = SecretName::new("party-x.key").expect("party-x.key should be a secret's name");
+        Secret::new(name, SecretKind::Password, value.as_bytes().to_vec())
+            .expect("the key should be a password secret")
     }
 
     #[test]
@@ -64,7 +65,7 @@ mod tests {
         let held = key("xk_drawn-1");
         let said = ApiKeyPresenter
             .said(Identity::new("party-x", &held), KEY, &Channel::protected())
-            .expect("said");
+            .expect("the key should be said");
         assert_eq!(said.bytes(), b"xk_drawn-1");
         assert!(!format!("{said:?}").contains("xk_"));
 
@@ -75,7 +76,7 @@ mod tests {
                 KEY,
                 &Channel::protected(),
             )
-            .expect_err("a control character");
+            .expect_err("a key holding a control character should be refused");
         assert!(refused.message.contains("party-x.key"), "{refused}");
         assert!(!refused.message.contains("drawn-2"), "{refused}");
 
