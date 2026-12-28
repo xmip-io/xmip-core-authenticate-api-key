@@ -5,11 +5,14 @@
 //! the header or the parameter is the protocol's, a setting of its
 //! technology, and the key goes into it as it is held. So a key holding a
 //! control character, which would end the field it rides in, is refused
-//! before anything is written, without saying the key.
+//! before anything is written, without saying the key; and any key is
+//! refused on a clear channel, where whoever is on the path reads it.
 
 use authenticate::AuthenticateError;
 use authenticate::mechanism;
-use authenticate::present::{Channel, Exchange, Form, Frame, Identity, Once, Presenter, Said};
+use authenticate::present::{
+    Channel, Exchange, Form, Frame, Identity, Once, Presenter, Said, kept_secret, unpresented,
+};
 use xcore::{Mechanism, SecretKind};
 
 /// A key in a field the protocol names.
@@ -32,11 +35,17 @@ impl Presenter for ApiKeyPresenter {
         &self,
         identity: Identity<'_>,
         form: Form,
-        _channel: &Channel,
+        channel: &Channel,
     ) -> Result<Box<dyn Exchange>, AuthenticateError> {
         if form != KEY {
-            return Err(authenticate::present::unpresented(&self.mechanism(), form));
+            return Err(unpresented(&self.mechanism(), form));
         }
+        kept_secret(
+            &self.mechanism(),
+            form,
+            *channel,
+            "it travels as it is held",
+        )?;
         let key = identity.held(SecretKind::Password, "api-key")?;
         if key.is_empty() || key.chars().any(char::is_control) {
             return Err(AuthenticateError::new(format!(
@@ -61,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_goes_out_as_it_is_held_and_one_that_would_end_its_field_is_refused() {
+    fn a_key_goes_out_as_held_and_one_ending_its_field_or_on_a_clear_channel_is_refused() {
         let held = key("xk_drawn-1");
         let said = ApiKeyPresenter
             .said(Identity::new("party-x", &held), KEY, &Channel::protected())
@@ -77,6 +86,11 @@ mod tests {
                 &Channel::protected(),
             )
             .expect_err("a key holding a control character should be refused");
+        let clear = ApiKeyPresenter
+            .said(Identity::new("party-x", &held), KEY, &Channel::clear())
+            .expect_err("a key on a clear channel should be refused");
+        assert!(clear.message.contains("this one is clear"), "{clear}");
+        assert!(!clear.message.contains("drawn"), "{clear}");
         assert!(refused.message.contains("party-x.key"), "{refused}");
         assert!(!refused.message.contains("drawn-2"), "{refused}");
 
