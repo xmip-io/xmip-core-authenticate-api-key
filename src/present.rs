@@ -40,12 +40,7 @@ impl Presenter for ApiKeyPresenter {
         if form != KEY {
             return Err(unpresented(&self.mechanism(), form));
         }
-        kept_secret(
-            &self.mechanism(),
-            form,
-            *channel,
-            "it travels as it is held",
-        )?;
+        kept_secret(&self.mechanism(), form, channel, "it travels as it is held")?;
         let key = identity.held(SecretKind::Password, "api-key")?;
         if key.is_empty() || key.chars().any(char::is_control) {
             return Err(AuthenticateError::new(format!(
